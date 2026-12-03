@@ -67,6 +67,7 @@ typedef struct _Object {
     unsigned short cache_control;
     int max_age;
     int s_maxage;
+    int stale_if_error;
     struct _Atom *headers;
     struct _Atom *via;
     int size;
@@ -84,6 +85,7 @@ typedef struct _CacheControl {
     int s_maxage;
     int min_fresh;
     int max_stale;
+    int stale_if_error;
 } CacheControlRec, *CacheControlPtr;
 
 extern int cacheIsShared;
@@ -194,5 +196,8 @@ void writeoutObjects(int);
 int discardObjects(int all, int force);
 int objectIsStale(ObjectPtr object, CacheControlPtr cache_control)
     ATTRIBUTE ((pure));
+int objectStaleDeadline(ObjectPtr object, CacheControlPtr cache_control)
+    ATTRIBUTE ((pure));
+int objectInsideStaleIfError(ObjectPtr object, CacheControlPtr cache_control);
 int objectMustRevalidate(ObjectPtr object, CacheControlPtr cache_control)
     ATTRIBUTE ((pure));

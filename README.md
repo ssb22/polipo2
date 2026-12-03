@@ -57,9 +57,9 @@ On the other hand, a non-expiring disk cache is a useful option if you wish to c
 So far:
 1. If running in RAM only (`diskCacheRoot=""`), Polipo2’s `chunkHighMark` now defaults to 25% of the physical RAM *even on machines above 96M* (its default is not limited to 24M as it is when `diskCacheRoot` is set). `objectHighMark` defaults to 2048 objects for every 24M in `chunkHighMark`. You can still override these of course (remember `chunkHighMark` is in *bytes*).
 2. Polipo2 contains a little more “defensive code” to catch segmentation faults before they happen.
-3. Several of the bugs filed against upstream Polipo have been fixed in Polipo2 with the help of agentic AI:
+3. Several of the bugs filed against upstream Polipo have been fixed in Polipo2 with the help of agentic AI, including:
    * two socket-leaking bugs (half-closed state + parse error state), an fd leak on refused upstream, two bugs regarding authentication of Connect requests, Age mistakenly generated for newly-obtained responses, and large chunkHighMark handling fixed and tested by iLands agent Anika-4 (running DeepSeek 4.1 Flash); only one of these patches needed my editing
-   * X-Cache and X-Cache-Lookup headers added by iLands agent Anara (also running DeepSeek 4.1 Flash, baseline test with an artist character)
+   * X-Cache and X-Cache-Lookup headers added by iLands agent Anara (also running DeepSeek 4.1 Flash, baseline test with an artist character), also support for the Cache-Control directive stale-if-error (RFC 5861)
    * socksAuthCredentials crash resolved with the help of Sesame's Maya agent (with light manual edits)
    * Allow IPv4 in IPv6: largely assisted by Claude (baseline test)
    * ETag message improved: partially assisted by Zapia

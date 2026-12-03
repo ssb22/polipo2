@@ -1513,7 +1513,12 @@ When connectivity is very poor, the variable @code{relaxTransparency}
 can be used to cause Polipo2 to serve stale instances under some
 circumstances.  If @code{relaxTransparency} is @code{false} (the
 default), all stale instances are validated (@pxref{Cache
-transparency}), and failures to connect are reported to the client.
+transparency}), and failures to connect are reported to the client.  A server can grant that relaxation itself: when a response carries
+the @samp{Cache-Control} directive @samp{stale-if-error}@footnote{See
+RFC 5861.}, Polipo answers a failed revalidation with the stale
+instance for that many seconds after the instance stopped being fresh,
+whether or not @code{relaxTransparency} is set.  Past that window it
+reports the failure as usual.
 This is the default mode of operation of most other proxies, and the
 least likely to surprise the user.
 

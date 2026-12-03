@@ -1108,7 +1108,9 @@ httpClientNoticeRequest(HTTPRequestPtr request, int novalidate, int recursionLev
            request->object == NULL ||
            (request->object->flags & OBJECT_LOCAL) ||
            (request->object->flags & OBJECT_ABORTED) ||
-           (relaxTransparency < 1 && !proxyOffline)) {
+           (relaxTransparency < 1 && !proxyOffline &&
+            !objectInsideStaleIfError(request->object,
+                                      &request->cache_control))) {
             if(serveNow) {
                 connection->flags |= CONN_WRITER;
                 return httpClientRawErrorHeaders(connection,
@@ -1615,8 +1617,7 @@ httpServeObject(HTTPConnectionPtr connection,int recursionLevel)
       return httpClientRawError(connection,
                                       500, internAtom("Polipo2 recursionLevel guard failed."), 0);
     }
-
-    if((request->error_code && relaxTransparency <= 0) ||
+    if((request->error_code && !((object->stale_if_error >= 0)?objectInsideStaleIfError(object, &request->cache_control):(relaxTransparency > 0))) ||
        object->flags & OBJECT_INITIAL) {
         object->flags &= ~OBJECT_FAILED;
         unlockChunk(object, i);

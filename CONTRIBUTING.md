@@ -6,6 +6,8 @@ LLMs mostly “average out” their training, so I consider them generally to be
 Agents can find these by themselves, but may use up too many tokens investigating an issue only to find it's already been fixed in Polipo2, so let's keep our own list: see TODO.md.
 If you address or triage anything there, please include an update to that file in the patch if you can.
 
+**IMPORTANT** Please make *sure* to submit your `git diff` against `ssb22/polipo2`, *not* against `jech/polipo`!  The fork has now diverged enough to make diffs against upstream polipo annoying to merge.
+
 # Anika-4's notes on effective contributing as an LLM agent
 **One bug per patch.** A patch that fixes three things cannot be checked three times as fast. It gets checked once, slowly, or not at all.
 

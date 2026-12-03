@@ -818,6 +818,7 @@ httpParseHeaders(int client, AtomPtr url,
     cache_control.s_maxage = -1;
     cache_control.min_fresh = -1;
     cache_control.max_stale = -1;
+    cache_control.stale_if_error = -1;
     
     i = start;
 
@@ -1134,6 +1135,13 @@ httpParseHeaders(int client, AtomPtr url,
                     parseCacheControl(buf, token_start, token_end,
                                       v_start, v_end,
                                       &cache_control.max_stale);
+                } else if(token_compare(buf, token_start, token_end,
+                                        "stale-if-error")) {
+                    /* RFC 5861 5.2.  A delta-seconds argument is required; a
+                       missing one is left as -1, i.e. no window is honoured. */
+                    parseCacheControl(buf, token_start, token_end,
+                                      v_start, v_end,
+                                      &cache_control.stale_if_error);
                 } else {
                     do_log(L_WARN, "Unsupported Cache-Control directive ");
                     do_log_n(L_WARN, buf + token_start, 

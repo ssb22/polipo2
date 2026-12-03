@@ -1045,6 +1045,7 @@ validateEntry(ObjectPtr object, int fd,
     object->cache_control |= cache_control.flags;
     object->max_age = cache_control.max_age;
     object->s_maxage = cache_control.s_maxage;
+    object->stale_if_error = cache_control.stale_if_error;
 
     if(object->age < 0) object->age = object->date;
     if(object->age < 0) object->age = 0; /* a long time ago */

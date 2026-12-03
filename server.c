@@ -2244,6 +2244,7 @@ httpServerHandlerHeaders(int eof,
     new_object->cache_control |= cache_control.flags;
     new_object->max_age = cache_control.max_age;
     new_object->s_maxage = cache_control.s_maxage;
+    new_object->stale_if_error = cache_control.stale_if_error;
     new_object->flags &= ~OBJECT_FAILED;
 
     if(date >= 0)

@@ -257,6 +257,7 @@ makeObject(int type, const void *key, int key_size, int public, int fromdisk,
     object->cache_control = 0;
     object->max_age = -1;
     object->s_maxage = -1;
+    object->stale_if_error = -1;
     object->size = 0;
     object->requestor = NULL;
     object->disk_entry = NULL;
@@ -937,18 +938,27 @@ discardObjects(int all, int force)
     return 1;
 }
 
-CacheControlRec no_cache_control = {0, -1, -1, -1, -1};
+CacheControlRec no_cache_control = {0, -1, -1, -1, -1, -1};
 
 int
 objectIsStale(ObjectPtr object, CacheControlPtr cache_control)
+{
+    if(object->flags & OBJECT_INITIAL)
+        return 0;
+
+    return current_time.tv_sec >
+        objectStaleDeadline(object, cache_control);
+}
+
+/* The time at which the object stops being fresh; 0x7FFFFFFF if there
+   is nothing to base freshness on yet.  RFC 7234 4.2.  */
+int
+objectStaleDeadline(ObjectPtr object, CacheControlPtr cache_control)
 {
     int stale = 0x7FFFFFFF;
     int flags;
     int max_age, s_maxage;
     time_t date;
-
-    if(object->flags & OBJECT_INITIAL)
-        return 0;
 
     if(object->date >= 0)
         date = object->date;
@@ -1020,7 +1030,20 @@ objectIsStale(ObjectPtr object, CacheControlPtr cache_control)
         }
     }
 
-    return current_time.tv_sec > stale;
+    return stale;
+}
+
+/* RFC 5861 5.2: is the response still usable as a substitute for an
+   upstream error?  Only responses that carried stale-if-error qualify.  */
+int
+objectInsideStaleIfError(ObjectPtr object, CacheControlPtr cache_control)
+{
+    if(object == NULL || object->stale_if_error < 0 ||
+       (object->flags & OBJECT_INITIAL))
+        return 0;
+    return (time_t)current_time.tv_sec -
+        (time_t)objectStaleDeadline(object, cache_control) <=
+        (time_t)object->stale_if_error;
 }
 
 int

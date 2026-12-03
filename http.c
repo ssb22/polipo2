@@ -301,6 +301,7 @@ httpWriteObjectHeaders(char *buf, int offset, int len,
     cache_control.s_maxage = object->s_maxage;
     cache_control.max_stale = -1;
     cache_control.min_fresh = -1;
+    cache_control.stale_if_error = object->stale_if_error;
 
     if(from <= 0 && to < 0) {
         if(object->length >= 0) {
@@ -466,6 +467,11 @@ httpPrintCacheControl(char *buf, int offset, int len,
             PRINT_SEP();
             n = snnprintf(buf, n, len, "max-stale=%d",
                           cache_control->min_fresh);
+        }
+        if(cache_control->stale_if_error >= 0) {
+            PRINT_SEP();
+            n = snnprintf(buf, n, len, "stale-if-error=%d",
+                          cache_control->stale_if_error);
         }
     }
     return n;

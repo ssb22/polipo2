@@ -23,6 +23,10 @@ THE SOFTWARE.
 
 #include "polipo2.h"
 
+#if !defined(WIN32) && defined(HAVE_IPv6)
+#include <net/if.h>
+#endif
+
 #ifndef NO_STANDARD_RESOLVER
 #ifndef NO_FANCY_RESOLVER
 int dnsUseGethostbyname = 1;
@@ -107,13 +111,102 @@ static int idSeed;
 #endif
 
 #if !defined(NO_FANCY_RESOLVER) && !defined(WIN32)
+/* Copy up to n characters of a resolv.conf line into buf, dropping the
+   line terminator and replacing anything that isn't printable ASCII, so
+   that the text can be quoted in a log message. */
+static void
+resolvConfSnippet(const char *p, int n, char *buf, int bufsize)
+{
+    int i = 0;
+    while(i < n && i + 1 < bufsize && p[i] != '\0' &&
+          p[i] != '\n' && p[i] != '\r') {
+        buf[i] = (p[i] >= ' ' && p[i] <= '~') ? p[i] : '?';
+        i++;
+    }
+    buf[i] = '\0';
+}
+
+/* Check a name server address token, of the form returned by
+   resolvconf(8): an IPv4 or IPv6 address, optionally followed by an
+   RFC 4007 zone identifier ("%interface") which resolvconf writes for a
+   link-local address.  Returns 1 if the token is usable; otherwise
+   returns 0 and sets *why to a static description of the problem. */
+static int
+isNameserverAddress(const char *p, const char *q, const char **why)
+{
+    char buf[64];
+    struct in_addr ina;
+#if defined(HAVE_IPv6)
+    struct in6_addr in6a;
+#endif
+    int len = q - p;
+    char *percent, *zone;
+
+    if(len <= 0 || len >= sizeof(buf)) {
+        *why = "the address is empty or longer than 63 characters";
+        return 0;
+    }
+    if(len > 2 && p[0] == '[' && p[len - 1] == ']') {
+        *why = "resolv.conf writes IPv6 addresses without brackets";
+        return 0;
+    }
+    memcpy(buf, p, len);
+    buf[len] = '\0';
+
+    percent = strchr(buf, '%');
+    if(percent) {
+        zone = percent + 1;
+        if(*zone == '\0') {
+            *why = "the zone identifier after % is empty";
+            return 0;
+        }
+        while(*zone) {
+            if(!(digit(*zone) || letter(*zone) || *zone == '-' ||
+                 *zone == '_' || *zone == '.')) {
+                *why = "the zone identifier contains characters that are "
+                    "not allowed in an interface name";
+                return 0;
+            }
+            zone++;
+        }
+        *percent = '\0';
+        if(inet_aton(buf, &ina) == 1) {
+            *why = "a zone identifier (%interface) only applies to an IPv6 "
+                "address";
+            return 0;
+        }
+#if defined(HAVE_IPv6)
+        if(inet_pton(AF_INET6, buf, &in6a) == 1)
+            return 1;
+        *why = "the part before % is not an IPv6 address";
+#else
+        *why = "this build has no IPv6 support, so it cannot use a zone "
+            "identifier";
+#endif
+        return 0;
+    }
+
+    if(inet_aton(buf, &ina) == 1)
+        return 1;
+#if defined(HAVE_IPv6)
+    if(inet_pton(AF_INET6, buf, &in6a) == 1)
+        return 1;
+    *why = "it is not an IPv4 or IPv6 address";
+#else
+    *why = "it is not an IPv4 address";
+#endif
+    return 0;
+}
+
 static int
 parseResolvConf(char *filename)
 {
     FILE *f;
     char buf[512];
-    char *p, *q;
-    int n;
+    char *p, *q, *start;
+    int n, line = 0;
+    char snippet[64];
+    const char *why = NULL;
     AtomPtr nameserver = NULL;
 
     f = fopen(filename, "r");
@@ -126,12 +219,13 @@ parseResolvConf(char *filename)
         p = fgets(buf, 512, f);
         if(p == NULL)
             break;
+        line++;
 
         n = strlen(buf);
         if(buf[n - 1] != '\n') {
             int c;
-            do_log(L_WARN, "DNS: overly long line in %s -- skipping.\n",
-                   filename);
+            do_log(L_WARN, "DNS: overly long line %d in %s -- skipping.\n",
+                   line, filename);
             do {
                 c = fgetc(f);
                 if(c == EOF)
@@ -140,20 +234,33 @@ parseResolvConf(char *filename)
             if(c == EOF)
                 break;
         }
-        
+
+        start = p;
         while(*p == ' ' || *p == '\t')
             p++;
+        if(*p == '#' || *p == ';' || *p == '\n' || *p == '\r' || *p == '\0')
+            continue;                /* comment or blank line */
         if(strcasecmp_n("nameserver", p, 10) != 0)
-            continue;
+            continue;                /* search, domain, options, ... */
         p += 10;
+        if(*p == '\n' || *p == '\r' || *p == '\0') {
+            resolvConfSnippet(start, strlen(start), snippet, sizeof(snippet));
+            do_log(L_WARN, "DNS: ignoring line %d in %s (\"%s\"): "
+                   "no name server address.\n", line, filename, snippet);
+            continue;
+        }
+        if(*p != ' ' && *p != '\t')
+            continue;                /* not really the nameserver keyword */
         while(*p == ' ' || *p == '\t')
             p++;
         q = p;
-        while(*q == '.' || *q == ':' || digit(*q) || letter(*q))
+        while(*q != ' ' && *q != '\t' && *q != '\r' && *q != '\n' &&
+              *q != '\0' && *q != '#')
             q++;
-        if(*q != ' ' && *q != '\t' && *q != '\r' && *q != '\n') {
-            do_log(L_WARN, "DNS: couldn't parse line in %s -- skipping.\n",
-                   filename);
+        if(!isNameserverAddress(p, q, &why)) {
+            resolvConfSnippet(start, strlen(start), snippet, sizeof(snippet));
+            do_log(L_WARN, "DNS: ignoring line %d in %s (\"%s\"): %s.\n",
+                   line, filename, snippet, why);
             continue;
         }
         nameserver = internAtomLowerN(p, q - p);
@@ -226,6 +333,33 @@ preinitDns()
 #endif
 }
 
+#if defined(HAVE_IPv6) && !defined(WIN32)
+/* Translate an RFC 4007 zone identifier (an interface name or a decimal
+   interface index) into an interface index for sin6_scope_id. */
+static int
+dnsScopeId(const char *zone, unsigned int *id)
+{
+    char *end;
+    unsigned long n;
+    unsigned int index;
+
+    if(*zone == '\0')
+        return 0;
+    if(digit(*zone)) {
+        n = strtoul(zone, &end, 10);
+        if(*end != '\0' || n == 0 || n > 0xFFFFFFFFUL)
+            return 0;
+        *id = (unsigned int)n;
+        return 1;
+    }
+    index = if_nametoindex(zone);
+    if(index == 0)
+        return 0;
+    *id = index;
+    return 1;
+}
+#endif
+
 void
 initDns()
 {
@@ -235,6 +369,9 @@ initDns()
     struct sockaddr_in *sin = (struct sockaddr_in*)&nameserverAddress;
 #ifdef HAVE_IPv6
     struct sockaddr_in6 *sin6 = (struct sockaddr_in6*)&nameserverAddress;
+    char address[64];
+    char *zone;
+    unsigned int scope;
 #endif
 
     atomLocalhost = internAtom("localhost");
@@ -251,7 +388,29 @@ initDns()
     if(rc != 1) {
         sin6->sin6_family = AF_INET6;
         sin6->sin6_port = htons(dnsNameServerPort);
-        rc = inet_pton(AF_INET6, dnsNameServer->string, &sin6->sin6_addr);
+        if(strlen(dnsNameServer->string) >= sizeof(address)) {
+            rc = 0;
+        } else {
+            strcpy(address, dnsNameServer->string);
+            zone = strchr(address, '%');
+            if(zone != NULL) {
+                *zone++ = '\0';
+                scope = 0;
+#ifndef WIN32
+                if(!dnsScopeId(zone, &scope))
+                    do_log(L_WARN, "DNS: unknown zone \"%s\" in name "
+                           "server %s, using it without a scope.\n",
+                           zone, dnsNameServer->string);
+                else
+                    sin6->sin6_scope_id = scope;
+#else
+                do_log(L_WARN, "DNS: zone \"%s\" in name server %s is "
+                       "not supported on this platform.\n",
+                       zone, dnsNameServer->string);
+#endif
+            }
+            rc = inet_pton(AF_INET6, address, &sin6->sin6_addr);
+        }
     }
 #endif
     if(rc != 1) {

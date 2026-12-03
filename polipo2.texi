@@ -1237,6 +1237,16 @@ number of a listening DNS server@footnote{While Polipo2 does its own
 caching of DNS data, I recommend that you run a local caching name server.
 I am very happy with @uref{http://www.thekelleys.org.uk/dnsmasq/doc.html,,@code{dnsmasq}}.}.
 
+When the name server comes from @samp{/etc/resolv.conf}, comment lines and
+the other @code{resolvconf}(8) directives in that file are ignored, and a
+link-local IPv6 address may carry a zone identifier
+(@samp{fe80::1%wlan0}) as @code{resolvconf}(8) writes it, or the same
+name followed by a numeric zone identifier; the interface is looked up
+when Polipo2 opens its DNS socket.  The @code{dnsNameServer} variable
+accepts the same form.  Polipo2 uses the first name server line it can
+read, and it logs a line it cannot read with the line number and the
+text, rather than giving up on the whole file.
+
 When the reply to a DNS request is late to come, Polipo2 will retry
 multiple times using an exponentially increasing timeout.  The maximum
 timeout used before Polipo2 gives up is defined by @code{dnsMaxTimeout}

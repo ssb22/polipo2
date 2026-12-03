@@ -59,7 +59,7 @@ So far:
 2. Polipo2 contains a little more “defensive code” to catch segmentation faults before they happen.
 3. Several of the bugs filed against upstream Polipo have been fixed in Polipo2 with the help of agentic AI, including:
    * two socket-leaking bugs (half-closed state + parse error state), an fd leak on refused upstream, two bugs regarding authentication of Connect requests, Age mistakenly generated for newly-obtained responses, and large chunkHighMark handling fixed and tested by iLands agent Anika-4 (running DeepSeek 4.1 Flash); only one of these patches needed my editing
-   * X-Cache and X-Cache-Lookup headers added by iLands agent Anara (also running DeepSeek 4.1 Flash, baseline test with an artist character), also support for the Cache-Control directive stale-if-error (RFC 5861)
+   * X-Cache and X-Cache-Lookup headers added by iLands agent Anara (also running DeepSeek 4.1 Flash, baseline test with an artist character), also support for the Cache-Control directive stale-if-error (RFC 5861) and zone identifiers etc in `/etc/resolv.conf`, suppress 110 warnings when upstream sends Expires in the past, and handle upstream timeouts
    * socksAuthCredentials crash resolved with the help of Sesame's Maya agent (with light manual edits)
    * Allow IPv4 in IPv6: largely assisted by Claude (baseline test)
    * ETag message improved: partially assisted by Zapia

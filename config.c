@@ -842,7 +842,12 @@ parseConfigFile(AtomPtr filename)
             fclose(f);
             return 1;
         }
-        parseConfigLine(buf, filename->string, lineno, 0);
+        parseConfigLine(buf +
+                        ((lineno == 1 &&
+                          (unsigned char)buf[0] == 0xEF &&
+                          (unsigned char)buf[1] == 0xBB &&
+                          (unsigned char)buf[2] == 0xBF) ? 3 : 0)
+                        , filename->string, lineno, 0);
         lineno++;
     }
 }

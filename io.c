@@ -725,6 +725,15 @@ create_listener(char *address, int port,
     int inet6 = 0;
 #endif
 
+    fd = get_sd_socket();
+    if(fd >= 0) {
+        /* The supervisor already bound and is listening on this socket;
+           binding our own would conflict with it. */
+        do_log(L_INFO, "Using the listening socket passed in on descriptor "
+               "%d.\n", fd);
+        return schedule_accept(fd, handler, data);
+    }
+
     if(inet6 && address) {
         struct in_addr buf;
         rc = inet_aton(address, &buf);

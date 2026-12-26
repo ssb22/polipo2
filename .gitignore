@@ -5,3 +5,5 @@ core
 polipo2.html
 polipo2.info
 html/
+test/http-test-webserver
+test/sd-launch

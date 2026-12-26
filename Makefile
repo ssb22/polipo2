@@ -141,10 +141,19 @@ TAGS: $(SRCS)
 .PHONY: clean
 
 clean:
-	-rm -f polipo2$(EXE) *.o *~ core TAGS gmon.out
+	-rm -f polipo2$(EXE) test/http-test-webserver$(EXE) test/sd-launch$(EXE) *.o *~ core TAGS gmon.out
 	-rm -f polipo2.cp polipo2.fn polipo2.log polipo2.vr
 	-rm -f polipo2.cps polipo2.info* polipo2.pg polipo2.toc polipo2.vrs
 	-rm -f polipo2.aux polipo2.dvi polipo2.ky polipo2.ps polipo2.tp
 	-rm -f polipo2.dvi polipo2.ps polipo2.ps.gz polipo2.pdf polipo2.html
 	-rm -rf ./html/
 	-rm -f polipo2.man.html
+
+check: polipo2$(EXE) test/http-test-webserver$(EXE) test/sd-launch$(EXE)
+	test/run-test.sh
+
+test/http-test-webserver$(EXE): test/http-test-webserver.c sd.c sd.h
+	$(CC) $(CFLAGS) $(LDFLAGS) test/http-test-webserver.c sd.c -o test/http-test-webserver$(EXE) $(MD5LIBS) $(LDLIBS)
+
+test/sd-launch$(EXE): test/sd-launch.c
+	$(CC) $(CFLAGS) $(LDFLAGS) test/sd-launch.c -o test/sd-launch$(EXE) $(MD5LIBS) $(LDLIBS)
